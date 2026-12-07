@@ -35,3 +35,16 @@ All have `STATE_DEFAULT`; at 1000 Hz the expected CPU total is 258,000,000 ns.
 Sample counts vary when regenerating; update that expected total from the JDK
 tool output if the fixture is replaced. Go tests read the checked-in fixture and
 require neither Java nor async-profiler at test time.
+
+# Wall-clock recording from grafana/jfr-parser
+
+`wall_tick_sample.jfr.gz` is copied unchanged from
+[`grafana/jfr-parser` v0.19.0](https://github.com/grafana/jfr-parser/tree/v0.19.0/parser/testdata),
+licensed under the Apache License 2.0. It is an async-profiler wall-clock
+recording made of `profiler.WallClockSample` events, the format async-profiler 3
+and later use.
+
+`TestParseMatchesUpstreamTotals` checks that the totals of each sample type match
+both pinned values and the jfr-parser `pprof` converter that Pyroscope uses. Its
+mixed CPU and allocation case reuses the receiver's own recordings in
+`../../testdata`.
