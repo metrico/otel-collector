@@ -57,7 +57,6 @@ func (pa *jfrPprofParser) Parse(jfr *bytes.Buffer, md profile_types.Metadata) ([
 	var (
 		period int64
 		event  string
-		values = [2]int64{1, 0}
 	)
 
 	pa.jfrParser = jfr_parser.NewParser(jfr.Bytes(), jfr_parser.Options{SymbolProcessor: processSyms})
@@ -77,31 +76,42 @@ func (pa *jfrPprofParser) Parse(jfr *bytes.Buffer, md profile_types.Metadata) ([
 			return nil, fmt.Errorf("jfr-parser ParseEvent error: %w", err)
 		}
 
+		// Each event gets its own values: count-based sample types must always count 1 per event,
+		// whatever the previous event was.
 		switch t {
 		case pa.jfrParser.TypeMap.T_EXECUTION_SAMPLE:
-			values[0] = 1 * int64(period)
+			values := []int64{period}
 			ts := pa.jfrParser.GetThreadState(pa.jfrParser.ExecutionSample.State)
 			if ts != nil && ts.Name != "STATE_SLEEPING" {
-				pa.addStacktrace(sampleTypeCpu, pa.jfrParser.ExecutionSample.StackTrace, values[:1])
+				pa.addStacktrace(sampleTypeCpu, pa.jfrParser.ExecutionSample.StackTrace, values)
 			}
 			// TODO: this code is from github/grafana/pyroscope, need to validate that the qryn.js query simulator handles this branch as expected for wall
 			if event == "wall" {
-				pa.addStacktrace(sampleTypeWall, pa.jfrParser.ExecutionSample.StackTrace, values[:1])
+				pa.addStacktrace(sampleTypeWall, pa.jfrParser.ExecutionSample.StackTrace, values)
 			}
+		case pa.jfrParser.TypeMap.T_WALL_CLOCK_SAMPLE:
+			// async-profiler 3+ records wall-clock samples as profiler.WallClockSample instead of
+			// jdk.ExecutionSample. One event can stand for several consecutive samples of a stack.
+			values := []int64{int64(pa.jfrParser.WallClockSample.Samples) * period}
+			ts := pa.jfrParser.GetThreadState(pa.jfrParser.WallClockSample.State)
+			if ts != nil && ts.Name == "STATE_RUNNABLE" && event == "wall" {
+				pa.addStacktrace(sampleTypeCpu, pa.jfrParser.WallClockSample.StackTrace, values)
+			}
+			pa.addStacktrace(sampleTypeWall, pa.jfrParser.WallClockSample.StackTrace, values)
 		case pa.jfrParser.TypeMap.T_ALLOC_IN_NEW_TLAB:
-			values[1] = int64(pa.jfrParser.ObjectAllocationInNewTLAB.TlabSize)
-			pa.addStacktrace(sampleTypeInNewTlab, pa.jfrParser.ObjectAllocationInNewTLAB.StackTrace, values[:2])
+			values := []int64{1, int64(pa.jfrParser.ObjectAllocationInNewTLAB.TlabSize)}
+			pa.addStacktrace(sampleTypeInNewTlab, pa.jfrParser.ObjectAllocationInNewTLAB.StackTrace, values)
 		case pa.jfrParser.TypeMap.T_ALLOC_OUTSIDE_TLAB:
-			values[1] = int64(pa.jfrParser.ObjectAllocationOutsideTLAB.AllocationSize)
-			pa.addStacktrace(sampleTypeOutsideTlab, pa.jfrParser.ObjectAllocationOutsideTLAB.StackTrace, values[:2])
+			values := []int64{1, int64(pa.jfrParser.ObjectAllocationOutsideTLAB.AllocationSize)}
+			pa.addStacktrace(sampleTypeOutsideTlab, pa.jfrParser.ObjectAllocationOutsideTLAB.StackTrace, values)
 		case pa.jfrParser.TypeMap.T_MONITOR_ENTER:
-			values[1] = int64(pa.jfrParser.JavaMonitorEnter.Duration)
-			pa.addStacktrace(sampleTypeLock, pa.jfrParser.JavaMonitorEnter.StackTrace, values[:2])
+			values := []int64{1, int64(pa.jfrParser.JavaMonitorEnter.Duration)}
+			pa.addStacktrace(sampleTypeLock, pa.jfrParser.JavaMonitorEnter.StackTrace, values)
 		case pa.jfrParser.TypeMap.T_THREAD_PARK:
-			values[1] = int64(pa.jfrParser.ThreadPark.Duration)
-			pa.addStacktrace(sampleTypeThreadPark, pa.jfrParser.ThreadPark.StackTrace, values[:2])
+			values := []int64{1, int64(pa.jfrParser.ThreadPark.Duration)}
+			pa.addStacktrace(sampleTypeThreadPark, pa.jfrParser.ThreadPark.StackTrace, values)
 		case pa.jfrParser.TypeMap.T_LIVE_OBJECT:
-			pa.addStacktrace(sampleTypeLiveObject, pa.jfrParser.LiveObject.StackTrace, values[:1])
+			pa.addStacktrace(sampleTypeLiveObject, pa.jfrParser.LiveObject.StackTrace, []int64{1})
 		case pa.jfrParser.TypeMap.T_ACTIVE_SETTING:
 			if pa.jfrParser.ActiveSetting.Name == "event" {
 				event = pa.jfrParser.ActiveSetting.Value
