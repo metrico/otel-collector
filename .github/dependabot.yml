@@ -15,14 +15,18 @@ updates:
 
     groups:
       # The OpenTelemetry modules share types across module boundaries and make
-      # breaking changes in lockstep, so an alert that moves one of them has to
-      # move its siblings in the same pull request. Bumping otlploggrpc on its
-      # own (#172) pulled otel/log to v0.21.0, where Kind, Value and KeyValue
-      # were removed in favour of attribute.Value, while otlploghttp, stdoutlog
-      # and the otelzap bridge stayed on the removed API -- which broke the
-      # build of cmd/otel-collector. Grouping them makes that failure mode
-      # impossible to raise.
+      # breaking changes in lockstep. Grouping puts the alerts of several of
+      # them into one pull request, instead of one pull request per alert that
+      # breaks the build on its own (#172).
+      #
+      # Grouping does not move modules that have no alert. A security update
+      # raises what the alerted module requires, never the modules that depend
+      # on it: in #189, exporterhelper moved the collector core to a new
+      # release while the contrib modules, which have no alert, stayed on the
+      # old one and no longer compiled. When an alert moves the collector core,
+      # bump core and contrib to the same release by hand instead.
       opentelemetry:
         applies-to: security-updates
         patterns:
           - "go.opentelemetry.io/*"
+          - "github.com/open-telemetry/opentelemetry-collector-contrib/*"

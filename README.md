@@ -250,7 +250,7 @@ A stream containing `{"severity":"info", "data": "a"}` should produce the follow
 
 ### Upstream version
 
-Wraps [`open-telemetry/opentelemetry-collector`](https://github.com/open-telemetry/opentelemetry-collector) **v0.154.0** and [`opentelemetry-collector-contrib`](https://github.com/open-telemetry/opentelemetry-collector-contrib) **v0.153.0**. Building from source requires **Go 1.26**.
+Wraps [`open-telemetry/opentelemetry-collector`](https://github.com/open-telemetry/opentelemetry-collector) **v0.166.0** (stable modules v1.72.0) and [`opentelemetry-collector-contrib`](https://github.com/open-telemetry/opentelemetry-collector-contrib) **v0.166.0**. Building from source requires **Go 1.27**.
 
 ### Migration notes (v0.108 → v0.154)
 
@@ -262,7 +262,7 @@ The image tagged `v0.154.0-rc1` and later jumps 46 minor versions of upstream OT
 |---|---|
 | `loki` exporter | `otlphttp` to Loki's OTLP endpoint — Loki accepts OTLP natively, see [Grafana docs](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/). The `lokireceiver` is **not** affected — receiving the legacy Loki HTTP push protocol is still supported. |
 | `opencensus` exporter & receiver | `otlp` |
-| `sapm` receiver | `otlp` or `signalfx` |
+| `sapm` receiver | `otlp` |
 | `carbon` exporter | `prometheusremotewrite` |
 | `bigip` receiver, `ecstaskobserver`, `routingprocessor` | — (see upstream contrib for status) |
 
