@@ -250,7 +250,35 @@ A stream containing `{"severity":"info", "data": "a"}` should produce the follow
 
 ### Upstream version
 
-Wraps [`open-telemetry/opentelemetry-collector`](https://github.com/open-telemetry/opentelemetry-collector) **v0.154.0** and [`opentelemetry-collector-contrib`](https://github.com/open-telemetry/opentelemetry-collector-contrib) **v0.153.0**. Building from source requires **Go 1.26**.
+Wraps [`open-telemetry/opentelemetry-collector`](https://github.com/open-telemetry/opentelemetry-collector) **v0.166.0** (stable modules v1.72.0) and [`opentelemetry-collector-contrib`](https://github.com/open-telemetry/opentelemetry-collector-contrib) **v0.166.0**. Building from source requires **Go 1.27**.
+
+### Migration notes (v0.154 → v0.166)
+
+**Removed receivers** (deleted upstream, dropped from this distribution). A config that still uses one of them fails at startup:
+
+| Removed | Replacement |
+|---|---|
+| `jmx` receiver | No upstream replacement. One option is the OpenTelemetry Java agent's JMX metrics support, sending over `otlp`. |
+| `wavefront` receiver | `otlp` |
+| `signalfx` receiver | `otlp` |
+
+**Removed config options:**
+
+- `kafka` receiver: `partition_processing.max_buffered_batches`.
+- `kafka` exporter: `auth.tls` and `auth.plain_text`.
+- `transform` processor: `flatten_data`; use `flatten.log` instead.
+- HTTP client settings (`confighttp`): `idle_conn_timeout`, `max_idle_conns`, `max_idle_conns_per_host` and `disable_keep_alives`.
+
+**Behavioural defaults that changed:**
+
+- `routing` connector: the default `error_mode` is now `ignore` instead of `propagate`. Set `error_mode: propagate` explicitly if you relied on errors propagating.
+- `kafka` receiver: `metadata::retry::max` defaults to 20 instead of 3.
+- `prometheus` exporter: leading and consecutive underscores in label names are always kept.
+- `prometheus` receiver: the `__scheme__` and `__metrics_path__` labels are no longer dropped from data point attributes.
+- `memory_limiter` processor: its internal metrics are renamed with a `memory_limiter` prefix, for example `otelcol_processor_memory_limiter_*`.
+- Several receivers (`chrony`, `haproxy`, `memcached`, `mongodb`, `nginx`, `nsxt`, `sqlserver`) now report metric units that follow UCUM, and `mongodb.operation.latency.time` is now a monotonic cumulative sum instead of a gauge.
+
+See the upstream [core](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.166.0/CHANGELOG.md) and [contrib](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/CHANGELOG.md) changelogs for every change in between.
 
 ### Migration notes (v0.108 → v0.154)
 
@@ -262,7 +290,7 @@ The image tagged `v0.154.0-rc1` and later jumps 46 minor versions of upstream OT
 |---|---|
 | `loki` exporter | `otlphttp` to Loki's OTLP endpoint — Loki accepts OTLP natively, see [Grafana docs](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/). The `lokireceiver` is **not** affected — receiving the legacy Loki HTTP push protocol is still supported. |
 | `opencensus` exporter & receiver | `otlp` |
-| `sapm` receiver | `otlp` or `signalfx` |
+| `sapm` receiver | `otlp` |
 | `carbon` exporter | `prometheusremotewrite` |
 | `bigip` receiver, `ecstaskobserver`, `routingprocessor` | — (see upstream contrib for status) |
 
